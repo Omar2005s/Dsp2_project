@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Butterworth IIR Filter Designer</title>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- KaTeX 0.16.11 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .math-block {
+      overflow-x: auto;
+      padding: 0.35rem 0;
+    }
+    .math-block::-webkit-scrollbar {
+      height: 5px;
+    }
+    .math-block::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .katex-display {
+      margin: 0.35em 0 !important;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- Compact Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17h4l3-10 4 14 3-7h4" />
+          </svg>
+        </div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">Butterworth IIR Filter Designer</h1>
+      </div>
+      <button id="btnLoadExample" type="button" class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer">
+        Load Lecture Example
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Two-Column Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+    <div class="flex flex-col lg:flex-row gap-6 items-start">
+
+      <!-- Left Column: Specifications Card (~320px) -->
+      <aside class="w-full lg:w-[320px] shrink-0 bg-white rounded-xl border border-slate-200 shadow-sm p-5 lg:sticky lg:top-20">
+        <h2 class="text-sm font-semibold text-slate-900 uppercase tracking-wider mb-4">Specifications</h2>
+
+        <form id="specForm" class="space-y-4">
+          <!-- 1. Transformation Toggle -->
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">Transformation</label>
+            <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+              <button type="button" data-method="bilinear" class="method-btn py-1.5 px-2 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-sm transition cursor-pointer">
+                Bilinear
+              </button>
+              <button type="button" data-method="impulse" class="method-btn py-1.5 px-2 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                Impulse Invariant
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Gain Input Type -->
+          <div>
+            <label for="gainType" class="block text-xs font-medium text-slate-600 mb-1.5">Gain Input Type</label>
+            <select id="gainType" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+              <option value="linear" selected>Linear Gain (A₁, A₂)</option>
+              <option value="gain_db">dB Gain (k₁, k₂)</option>
+              <option value="atten_linear">Attenuation (α₁, α₂)</option>
+              <option value="atten_db">Attenuation (dB)</option>
+              <option value="ripple">Ripple (δp, δs)</option>
+            </select>
+          </div>
+
+          <!-- 3 & 4. Edge Frequencies -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="omega1" class="block text-xs font-medium text-slate-600 mb-1">Passband ω₁</label>
+              <input id="omega1" type="text" value="pi/2" placeholder="pi/2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="omega2" class="block text-xs font-medium text-slate-600 mb-1">Stopband ω₂</label>
+              <input id="omega2" type="text" value="3*pi/4" placeholder="3*pi/4" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <!-- 5 & 6. Passband & Stopband Spec Values -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label id="lblSpec1" for="spec1" class="block text-xs font-medium text-slate-600 mb-1">Passband A₁</label>
+              <input id="spec1" type="number" step="any" value="0.9" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label id="lblSpec2" for="spec2" class="block text-xs font-medium text-slate-600 mb-1">Stopband A₂</label>
+              <input id="spec2" type="number" step="any" value="0.2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <!-- 7. Sampling Period T -->
+          <div>
+            <label for="samplingT" class="block text-xs font-medium text-slate-600 mb-1">Sampling Period T (s)</label>
+            <input id="samplingT" type="number" step="any" value="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- Inline Validation Message -->
+          <div id="errorMsg" class="hidden rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700"></div>
+
+          <!-- 8. Primary Action -->
+          <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+            Design Filter
+          </button>
+        </form>
+      </aside>
+
+      <!-- Right Column: Metrics, Tabs, Content -->
+      <section class="flex-1 min-w-0 w-full space-y-5">
+
+        <!-- Top Summary Bar (4 Compact Metric Pills) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">Order (N)</div>
+            <div id="metricN" class="text-lg font-bold text-indigo-600 mt-0.5">—</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">Cutoff (Ωc)</div>
+            <div id="metricWc" class="text-lg font-bold text-slate-900 mt-0.5">—</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">Method</div>
+            <div id="metricMethod" class="text-sm font-bold text-slate-900 mt-1.5 truncate">—</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <div class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">Ratio (Ω₂/Ω₁)</div>
+            <div id="metricRatio" class="text-lg font-bold text-slate-900 mt-0.5">—</div>
+          </div>
+        </div>
+
+        <!-- Main View Tabs -->
+        <div class="border-b border-slate-200 flex gap-6">
+          <button type="button" data-tab="solution" class="main-tab pb-2.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition cursor-pointer">
+            Solution (Steps 1–7)
+          </button>
+          <button type="button" data-tab="plots" class="main-tab pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition cursor-pointer">
+            Frequency &amp; Pole-Zero Plots
+          </button>
+        </div>
+
+        <!-- TAB 1: Solution (Steps 1–7) -->
+        <div id="tabSolution" class="space-y-4"></div>
+
+        <!-- TAB 2: Frequency & Pole-Zero Plots -->
+        <div id="tabPlots" class="hidden space-y-5">
+          <!-- Digital Magnitude Response -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h3 class="text-sm font-semibold text-slate-900">Digital Magnitude Response |H(e<sup>jω</sup>)|</h3>
+              <div class="inline-flex p-0.5 bg-slate-100 rounded-lg text-xs font-medium">
+                <button type="button" data-mode="linear" class="dig-mode-btn px-2.5 py-1 rounded-md bg-white text-indigo-700 shadow-sm cursor-pointer">Linear</button>
+                <button type="button" data-mode="db" class="dig-mode-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">dB</button>
+                <button type="button" data-mode="atten" class="dig-mode-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Attenuation (dB)</button>
+              </div>
+            </div>
+            <div class="relative w-full h-72">
+              <canvas id="digitalCanvas" class="w-full h-full"></canvas>
+              <div id="digitalTooltip" class="pointer-events-none hidden absolute z-10 bg-slate-900/95 text-white text-[11px] font-medium px-2.5 py-1.5 rounded-md shadow-md whitespace-nowrap"></div>
+            </div>
+          </div>
+
+          <!-- Analog Magnitude Response -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="text-sm font-semibold text-slate-900 mb-4">Analog Magnitude Response |H<sub>a</sub>(jΩ)|</h3>
+            <div class="relative w-full h-64">
+              <canvas id="analogCanvas" class="w-full h-full"></canvas>
+              <div id="analogTooltip" class="pointer-events-none hidden absolute z-10 bg-slate-900/95 text-white text-[11px] font-medium px-2.5 py-1.5 rounded-md shadow-md whitespace-nowrap"></div>
+            </div>
+          </div>
+
+          <!-- Pole-Zero Plots (Side-by-Side) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="bg-white rounded-xl border border-slate-200 p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-semibold text-slate-900">s-Plane (Analog Poles)</h3>
+                <span class="text-[11px] font-medium text-slate-500">Radius = Ωc</span>
+              </div>
+              <div class="relative w-full aspect-square max-w-[320px] mx-auto">
+                <canvas id="sPlaneCanvas" class="w-full h-full"></canvas>
+              </div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-semibold text-slate-900">z-Plane (Digital Poles &amp; Zeros)</h3>
+                <span class="text-[11px] font-medium text-slate-500">|z| = 1</span>
+              </div>
+              <div class="relative w-full aspect-square max-w-[320px] mx-auto">
+                <canvas id="zPlaneCanvas" class="w-full h-full"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. SAFE KATEX RENDERER & FORMATTING HELPERS
+    // =========================================================================
+    function renderMath(el, tex, displayMode = true) {
+      if (!el) return;
+      try {
+        if (window.katex && typeof window.katex.render === 'function') {
+          window.katex.render(tex, el, { displayMode, throwOnError: true, strict: false });
+          return;
+        }
+      } catch (err) {
+        // Fall through to clean HTML fallback
+      }
+      // Clean HTML fallback (never displays raw LaTeX backslashes)
+      el.innerHTML = `<span class="font-mono text-xs text-slate-700">${tex.replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}]/g, '')}</span>`;
+    }
+
+    function fmt(val, dec = 4) {
+      if (!Number.isFinite(val)) return '0';
+      const num = Number(val.toFixed(dec));
+      return Object.is(num, -0) ? '0' : num.toString();
+    }
+
+    function formatPolyTex(coeffs, dec = 4) {
+      const parts = [];
+      for (let i = 0; i < coeffs.length; i++) {
+        const c = coeffs[i];
+        if (Math.abs(c) < 1e-7 && coeffs.length > 1) continue;
+        const absStr = fmt(Math.abs(c), dec);
+        const sign = c < 0 ? '-' : '+';
+        let term = '';
+        if (i === 0) term = absStr;
+        else if (i === 1) term = (absStr === '1' ? '' : absStr) + 'z^{-1}';
+        else term = (absStr === '1' ? '' : absStr) + `z^{-${i}}`;
+
+        if (parts.length === 0) parts.push((c < 0 ? '-' : '') + term);
+        else parts.push(` ${sign} ${term}`);
+      }
+      return parts.length ? parts.join('') : '0';
+    }
+
+    function parseFreqExpr(str) {
+      if (typeof str !== 'string') return NaN;
+      let s = str.trim().toLowerCase().replace(/π/g, 'pi');
+      if (!/^[0-9+\-*/().\spi]+$/.test(s)) return NaN;
+      s = s.replace(/(\d)(pi)/g, '$1*$2').replace(/\bpi\b/g, `(${Math.PI})`);
+      try {
+        const v = Function(`"use strict"; return (${s});`)();
+        return typeof v === 'number' && Number.isFinite(v) ? v : NaN;
+      } catch {
+        return NaN;
+      }
+    }
+
+    // =========================================================================
+    // 2. COMPLEX ARITHMETIC & POLYNOMIAL OPERATIONS
+    // =========================================================================
+    const C = {
+      add: (a, b) => ({ re: a.re + b.re, im: a.im + b.im }),
+      sub: (a, b) => ({ re: a.re - b.re, im: a.im - b.im }),
+      mul: (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }),
+      div: (a, b) => {
+        const d = b.re * b.re + b.im * b.im;
+        return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d };
+      },
+      exp: (a) => {
+        const er = Math.exp(a.re);
+        return { re: er * Math.cos(a.im), im: er * Math.sin(a.im) };
+      },
+      abs: (a) => Math.hypot(a.re, a.im)
+    };
+
+    function polyMulReal(p, q) {
+      const r = new Array(p.length + q.length - 1).fill(0);
+      for (let i = 0; i < p.length; i++) {
+        for (let j = 0; j < q.length; j++) r[i + j] += p[i] * q[j];
+      }
+      return r;
+    }
+
+    function polyMulComplex(p, q) {
+      const r = Array.from({ length: p.length + q.length - 1 }, () => ({ re: 0, im: 0 }));
+      for (let i = 0; i < p.length; i++) {
+        for (let j = 0; j < q.length; j++) r[i + j] = C.add(r[i + j], C.mul(p[i], q[j]));
+      }
+      return r;
+    }
+
+    function binomialCoeffs(n) {
+      let p = [1];
+      for (let i = 0; i < n; i++) p = polyMulReal(p, [1, 1]);
+      return p;
+    }
+
+    function evalDigitalMag(b, a, w) {
+      let num = { re: 0, im: 0 };
+      let den = { re: 0, im: 0 };
+      for (let k = 0; k < b.length; k++) {
+        num.re += b[k] * Math.cos(-k * w);
+        num.im += b[k] * Math.sin(-k * w);
+      }
+      for (let k = 0; k < a.length; k++) {
+        den.re += a[k] * Math.cos(-k * w);
+        den.im += a[k] * Math.sin(-k * w);
+      }
+      return C.abs(C.div(num, den));
+    }
+
+    // =========================================================================
+    // 3. STATE & CORE 7-STEP BUTTERWORTH ENGINE
+    // =========================================================================
+    let selectedMethod = 'bilinear';
+    let activeTab = 'solution';
+    let digitalPlotMode = 'linear'; // 'linear' | 'db' | 'atten'
+    let design = null;
+
+    function showError(msg) {
+      const el = document.getElementById('errorMsg');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function clearError() {
+      const el = document.getElementById('errorMsg');
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    function computeDesign() {
+      clearError();
+
+      const gainType = document.getElementById('gainType').value;
+      const w1Raw = document.getElementById('omega1').value.trim();
+      const w2Raw = document.getElementById('omega2').value.trim();
+      const s1 = parseFloat(document.getElementById('spec1').value);
+      const s2 = parseFloat(document.getElementById('spec2').value);
+      const T = parseFloat(document.getElementById('samplingT').value);
+
+      const w1 = parseFreqExpr(w1Raw);
+      const w2 = parseFreqExpr(w2Raw);
+
+      if (!Number.isFinite(w1) || !Number.isFinite(w2) || w1 <= 0 || w2 <= 0 || w1 >= Math.PI || w2 >= Math.PI) {
+        return showError('Frequencies ω₁ and ω₂ must be within (0, π).');
+      }
+      if (w1 >= w2) {
+        return showError('Passband edge ω₁ must be strictly less than stopband edge ω₂.');
+      }
+      if (!Number.isFinite(T) || T <= 0) {
+        return showError('Sampling period T must be greater than 0.');
+      }
+      if (!Number.isFinite(s1) || !Number.isFinite(s2)) {
+        return showError('Enter valid numeric passband and stopband values.');
+      }
+
+      // Convert gain specification to linear A1, A2
+      let A1, A2, convTex = '';
+      if (gainType === 'linear') {
+        A1 = s1; A2 = s2;
+      } else if (gainType === 'gain_db') {
+        if (s1 >= 0 || s2 >= 0) return showError('dB Gain values k₁, k₂ must be negative.');
+        A1 = Math.pow(10, s1 / 20);
+        A2 = Math.pow(10, s2 / 20);
+        convTex = `A_1 = 10^{${fmt(s1, 2)}/20} = ${fmt(A1, 4)}, \\quad A_2 = 10^{${fmt(s2, 2)}/20} = ${fmt(A2, 4)}`;
+      } else if (gainType === 'atten_linear') {
+        if (s1 <= 1 || s2 <= 1) return showError('Linear attenuation values α₁, α₂ must be greater than 1.');
+        A1 = 1 / s1; A2 = 1 / s2;
+        convTex = `A_1 = \\frac{1}{${fmt(s1, 4)}} = ${fmt(A1, 4)}, \\quad A_2 = \\frac{1}{${fmt(s2, 4)}} = ${fmt(A2, 4)}`;
+      } else if (gainType === 'atten_db') {
+        if (s1 <= 0 || s2 <= 0) return showError('Attenuation (dB) values must be positive.');
+        A1 = Math.pow(10, -s1 / 20);
+        A2 = Math.pow(10, -s2 / 20);
+        convTex = `A_1 = 10^{-${fmt(s1, 2)}/20} = ${fmt(A1, 4)}, \\quad A_2 = 10^{-${fmt(s2, 2)}/20} = ${fmt(A2, 4)}`;
+      } else if (gainType === 'ripple') {
+        if (s1 <= 0 || s1 >= 1 || s2 <= 0 || s2 >= 1) return showError('Ripple values δp, δs must be in (0, 1).');
+        A1 = 1 - s1; A2 = s2;
+        convTex = `A_1 = 1 - ${fmt(s1, 4)} = ${fmt(A1, 4)}, \\quad A_2 = ${fmt(A2, 4)}`;
+      }
+
+      if (!(A1 > 0 && A1 < 1 && A2 > 0 && A2 < 1)) {
+        return showError('Resulting linear gains A₁ and A₂ must be in (0, 1).');
+      }
+      if (A2 >= A1) {
+        return showError('Passband gain A₁ must be strictly greater than stopband gain A₂.');
+      }
+
+      // Step 2: Analog Edge Frequencies & Ratio
+      const Omega1 = selectedMethod === 'bilinear' ? (2 / T) * Math.tan(w1 / 2) : w1 / T;
+      const Omega2 = selectedMethod === 'bilinear' ? (2 / T) * Math.tan(w2 / 2) : w2 / T;
+      const ratio = Omega2 / Omega1;
+
+      // Step 3: Filter Order N
+      const term1 = 1 / (A1 * A1) - 1;
+      const term2 = 1 / (A2 * A2) - 1;
+      const N_calc = 0.5 * (Math.log10(term2 / term1) / Math.log10(ratio));
+      let N = Math.ceil(N_calc);
+      if (N < 1) N = 1;
+      if (N > 10) N = 10;
+
+      // Step 4: Analog Cutoff Frequency Omega_c
+      const Omega_c = Omega1 / Math.pow(term1, 1 / (2 * N));
+
+      // Step 5: Analog Transfer Function Ha(s)
+      const isOdd = N % 2 === 1;
+      const numQuad = Math.floor(N / 2);
+      const bkList = [];
+      for (let k = 1; k <= numQuad; k++) {
+        bkList.push({ k, bk: 2 * Math.sin(((2 * k - 1) * Math.PI) / (2 * N)) });
+      }
+
+      // 2N Butterworth poles on circle of radius Omega_c
+      const allAnalogPoles = [];
+      const lhpPoles = [];
+      for (let k = 1; k <= 2 * N; k++) {
+        const angle = (Math.PI * (2 * k + N - 1)) / (2 * N);
+        const pole = { re: Omega_c * Math.cos(angle), im: Omega_c * Math.sin(angle) };
+        allAnalogPoles.push(pole);
+        if (pole.re < -1e-9) lhpPoles.push(pole);
+      }
+
+      // Step 6: Digital Transfer Function H(z)
+      let bCoeffs = [];
+      let aCoeffs = [];
+      let K_gain = 1;
+      let digitalPoles = [];
+      let digitalZeros = [];
+
+      if (selectedMethod === 'bilinear') {
+        const c = 2 / T;
+        let denPoly = [1];
+        let numScale = 1;
+
+        if (isOdd) {
+          denPoly = polyMulReal(denPoly, [c + Omega_c, Omega_c - c]);
+          numScale *= Omega_c;
+        }
+        for (const item of bkList) {
+          const bk = item.bk;
+          const d0 = c * c + bk * Omega_c * c + Omega_c * Omega_c;
+          const d1 = 2 * Omega_c * Omega_c - 2 * c * c;
+          const d2 = c * c - bk * Omega_c * c + Omega_c * Omega_c;
+          denPoly = polyMulReal(denPoly, [d0, d1, d2]);
+          numScale *= Omega_c * Omega_c;
+        }
+
+        const D0 = denPoly[0];
+        aCoeffs = denPoly.map(v => v / D0);
+        K_gain = numScale / D0;
+        bCoeffs = binomialCoeffs(N).map(v => K_gain * v);
+
+        digitalPoles = lhpPoles.map(p => C.div(
+          { re: 1 + (p.re * T) / 2, im: (p.im * T) / 2 },
+          { re: 1 - (p.re * T) / 2, im: -(p.im * T) / 2 }
+        ));
+        for (let i = 0; i < N; i++) digitalZeros.push({ re: -1, im: 0 });
+      } else {
+        // Impulse Invariant: partial fraction expansion
+        const numConst = { re: Math.pow(Omega_c, N), im: 0 };
+        const residues = lhpPoles.map((sk, idx) => {
+          let prod = { re: 1, im: 0 };
+          for (let m = 0; m < lhpPoles.length; m++) {
+            if (m === idx) continue;
+            prod = C.mul(prod, C.sub(sk, lhpPoles[m]));
+          }
+          return C.div(numConst, prod);
+        });
+
+        digitalPoles = lhpPoles.map(sk => C.exp({ re: sk.re * T, im: sk.im * T }));
+
+        let denC = [{ re: 1, im: 0 }];
+        for (const zk of digitalPoles) {
+          denC = polyMulComplex(denC, [{ re: 1, im: 0 }, { re: -zk.re, im: -zk.im }]);
+        }
+        aCoeffs = denC.map(v => v.re);
+
+        let numC = Array.from({ length: N }, () => ({ re: 0, im: 0 }));
+        for (let k = 0; k < N; k++) {
+          let termPoly = [{ re: T * residues[k].re, im: T * residues[k].im }];
+          for (let m = 0; m < N; m++) {
+            if (m === k) continue;
+            termPoly = polyMulComplex(termPoly, [{ re: 1, im: 0 }, { re: -digitalPoles[m].re, im: -digitalPoles[m].im }]);
+          }
+          for (let idx = 0; idx < termPoly.length; idx++) {
+            numC[idx] = C.add(numC[idx], termPoly[idx]);
+          }
+        }
+        bCoeffs = numC.map(v => v.re);
+        while (bCoeffs.length > 1 && Math.abs(bCoeffs[bCoeffs.length - 1]) < 1e-8) {
+          bCoeffs.pop();
+        }
+      }
+
+      design = {
+        method: selectedMethod,
+        gainType, convTex,
+        A1, A2, w1, w2, T,
+        Omega1, Omega2, ratio,
+        term1, term2, N_calc, N,
+        Omega_c, isOdd, bkList,
+        allAnalogPoles, lhpPoles,
+        bCoeffs, aCoeffs, K_gain,
+        digitalPoles, digitalZeros
+      };
+
+      updateMetrics(design);
+      renderSolutionSteps(design);
+      if (activeTab === 'plots') renderAllPlots();
+    }
+
+    // =========================================================================
+    // 4. RENDER METRICS & 7-STEP SOLUTION
+    // =========================================================================
+    function updateMetrics(d) {
+      document.getElementById('metricN').textContent = d.N;
+      document.getElementById('metricWc').textContent = `${fmt(d.Omega_c, 4)} rad/s`;
+      document.getElementById('metricMethod').textContent = d.method === 'bilinear' ? 'Bilinear' : 'Impulse Invariant';
+      document.getElementById('metricRatio').textContent = fmt(d.ratio, 4);
+    }
+
+    function createStepCard(stepNum, title, mathItems, extraEl = null) {
+      const card = document.createElement('div');
+      card.className = 'bg-white rounded-xl border border-slate-200 p-5';
+
+      const header = document.createElement('div');
+      header.className = 'flex items-center gap-2.5 mb-3 pb-2.5 border-b border-slate-100';
+      header.innerHTML = `
+        <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-xs font-bold">Step ${stepNum}</span>
+        <h3 class="text-sm font-semibold text-slate-900">${title}</h3>
+      `;
+      card.appendChild(header);
+
+      const body = document.createElement('div');
+      body.className = 'space-y-2.5 text-sm text-slate-700';
+
+      for (const item of mathItems) {
+        if (item.label) {
+          const lbl = document.createElement('div');
+          lbl.className = 'text-xs font-medium text-slate-500';
+          lbl.textContent = item.label;
+          body.appendChild(lbl);
+        }
+        const mDiv = document.createElement('div');
+        mDiv.className = 'math-block' + (item.highlight ? ' bg-indigo-50/60 border border-indigo-100 rounded-lg px-3 py-2' : '');
+        renderMath(mDiv, item.tex, true);
+        body.appendChild(mDiv);
+      }
+
+      if (extraEl) body.appendChild(extraEl);
+      card.appendChild(body);
+      return card;
+    }
+
+    function renderSolutionSteps(d) {
+      const container = document.getElementById('tabSolution');
+      container.innerHTML = '';
+
+      // Step 1
+      const s1Items = [
+        {
+          tex: `A_1 = ${fmt(d.A1, 4)}, \\quad A_2 = ${fmt(d.A2, 4)}, \\quad \\omega_1 = ${fmt(d.w1, 4)}\\text{ rad/s}, \\quad \\omega_2 = ${fmt(d.w2, 4)}\\text{ rad/s}, \\quad T = ${d.T}\\text{ s}`
+        }
+      ];
+      if (d.convTex) {
+        s1Items.unshift({ label: 'Converted to Linear Gain:', tex: d.convTex });
+      }
+      const methodNote = document.createElement('div');
+      methodNote.className = 'text-xs font-medium text-slate-500 pt-1';
+      methodNote.textContent = `Method: ${d.method === 'bilinear' ? 'Bilinear Transformation' : 'Impulse Invariant Transformation'}`;
+      container.appendChild(createStepCard(1, 'Given Specifications & Method', s1Items, methodNote));
+
+      // Step 2
+      const s2Tex = d.method === 'bilinear'
+        ? `\\Omega_1 = \\frac{2}{T}\\tan\\left(\\frac{\\omega_1}{2}\\right) = ${fmt(d.Omega1, 4)}, \\quad \\Omega_2 = \\frac{2}{T}\\tan\\left(\\frac{\\omega_2}{2}\\right) = ${fmt(d.Omega2, 4)}, \\quad \\frac{\\Omega_2}{\\Omega_1} = ${fmt(d.ratio, 4)}`
+        : `\\Omega_1 = \\frac{\\omega_1}{T} = ${fmt(d.Omega1, 4)}, \\quad \\Omega_2 = \\frac{\\omega_2}{T} = ${fmt(d.Omega2, 4)}, \\quad \\frac{\\Omega_2}{\\Omega_1} = ${fmt(d.ratio, 4)}`;
+      container.appendChild(createStepCard(2, 'Analog Edge Frequencies & Ratio', [{ tex: s2Tex }]));
+
+      // Step 3
+      const s3Formula = `N \\ge \\frac{1}{2}\\frac{\\log\\left(\\left(\\frac{1}{A_2^2}-1\\right) / \\left(\\frac{1}{A_1^2}-1\\right)\\right)}{\\log(\\Omega_2 / \\Omega_1)} = \\frac{1}{2}\\frac{\\log(${fmt(d.term2, 4)} / ${fmt(d.term1, 4)})}{\\log(${fmt(d.ratio, 4)})} = ${fmt(d.N_calc, 4)}`;
+      const s3Result = `N = \\lceil ${fmt(d.N_calc, 4)} \\rceil = ${d.N}`;
+      container.appendChild(createStepCard(3, 'Filter Order (N)', [
+        { tex: s3Formula },
+        { tex: s3Result, highlight: true }
+      ]));
+
+      // Step 4
+      const s4Tex = `\\Omega_c = \\frac{\\Omega_1}{\\left(\\frac{1}{A_1^2}-1\\right)^{1/(2N)}} = \\frac{${fmt(d.Omega1, 4)}}{(${fmt(d.term1, 4)})^{1/${2 * d.N}}} = ${fmt(d.Omega_c, 4)}\\text{ rad/s}`;
+      container.appendChild(createStepCard(4, 'Analog Cutoff Frequency (Ωc)', [{ tex: s4Tex }]));
+
+      // Step 5
+      const genHa = d.isOdd
+        ? `H_a(s) = \\frac{\\Omega_c}{s + \\Omega_c}\\prod_{k=1}^{(N-1)/2}\\frac{\\Omega_c^2}{s^2 + b_k\\Omega_c s + \\Omega_c^2}, \\quad b_k = 2\\sin\\left(\\frac{(2k-1)\\pi}{2N}\\right)`
+        : `H_a(s) = \\prod_{k=1}^{N/2}\\frac{\\Omega_c^2}{s^2 + b_k\\Omega_c s + \\Omega_c^2}, \\quad b_k = 2\\sin\\left(\\frac{(2k-1)\\pi}{2N}\\right)`;
+
+      const s5Items = [{ tex: genHa }];
+      if (d.bkList.length > 0) {
+        const bkTex = d.bkList.map(i => `b_${i.k} = ${fmt(i.bk, 4)}`).join(', \\quad ');
+        s5Items.push({ tex: bkTex });
+      }
+      const wc = fmt(d.Omega_c, 4);
+      const wc2 = fmt(d.Omega_c * d.Omega_c, 4);
+      const factors = [];
+      if (d.isOdd) factors.push(`\\left(\\frac{${wc}}{s + ${wc}}\\right)`);
+      for (const i of d.bkList) {
+        factors.push(`\\left(\\frac{${wc2}}{s^2 + ${fmt(i.bk * d.Omega_c, 4)}s + ${wc2}}\\right)`);
+      }
+      s5Items.push({ tex: `H_a(s) = ${factors.join(' ')}`, highlight: true });
+      container.appendChild(createStepCard(5, 'Analog Transfer Function Ha(s)', s5Items));
+
+      // Step 6
+      const s6Items = [];
+      if (d.method === 'bilinear') {
+        s6Items.push({ tex: `H(z) = \\left.H_a(s)\\right|_{s = \\frac{2}{T}\\frac{1-z^{-1}}{1+z^{-1}}}` });
+        s6Items.push({
+          label: 'Factored Form:',
+          tex: `H(z) = \\frac{${fmt(d.K_gain, 4)}(1 + z^{-1})^{${d.N}}}{${formatPolyTex(d.aCoeffs, 4)}}`,
+          highlight: true
+        });
+        s6Items.push({
+          label: 'Expanded Form:',
+          tex: `H(z) = \\frac{${formatPolyTex(d.bCoeffs, 4)}}{${formatPolyTex(d.aCoeffs, 4)}}`
+        });
+      } else {
+        s6Items.push({ tex: `H(z) = \\sum_{k=1}^{${d.N}}\\frac{T r_k}{1 - e^{s_k T}z^{-1}}` });
+        s6Items.push({
+          label: 'Rational Form:',
+          tex: `H(z) = \\frac{${formatPolyTex(d.bCoeffs, 4)}}{${formatPolyTex(d.aCoeffs, 4)}}`,
+          highlight: true
+        });
+      }
+      container.appendChild(createStepCard(6, 'Digital Transfer Function H(z)', s6Items));
+
+      // Step 7: Direct Form II Realization + Difference Equation
+      const step7Extra = document.createElement('div');
+      step7Extra.className = 'space-y-3';
+
+      const svgWrap = document.createElement('div');
+      svgWrap.className = 'w-full overflow-x-auto bg-slate-50 rounded-lg border border-slate-200 p-4 flex justify-center';
+      svgWrap.innerHTML = buildDirectFormIISVG(d.bCoeffs, d.aCoeffs);
+      step7Extra.appendChild(svgWrap);
+
+      const diffLabel = document.createElement('div');
+      diffLabel.className = 'text-xs font-medium text-slate-500';
+      diffLabel.textContent = 'Difference Equation:';
+      step7Extra.appendChild(diffLabel);
+
+      const diffMath = document.createElement('div');
+      diffMath.className = 'math-block';
+      renderMath(diffMath, buildDifferenceEqTex(d.bCoeffs, d.aCoeffs), true);
+      step7Extra.appendChild(diffMath);
+
+      container.appendChild(createStepCard(7, 'Filter Realization (Direct Form II)', [], step7Extra));
+    }
+
+    function buildDifferenceEqTex(b, a) {
+      const terms = [];
+      for (let i = 0; i < b.length; i++) {
+        if (Math.abs(b[i]) < 1e-7) continue;
+        const sign = b[i] < 0 ? '-' : '+';
+        const val = fmt(Math.abs(b[i]), 4);
+        const xTerm = i === 0 ? 'x[n]' : `x[n-${i}]`;
+        terms.push(terms.length === 0 ? `${b[i] < 0 ? '-' : ''}${val}${xTerm}` : ` ${sign} ${val}${xTerm}`);
+      }
+      for (let i = 1; i < a.length; i++) {
+        if (Math.abs(a[i]) < 1e-7) continue;
+        const coeff = -a[i];
+        const sign = coeff < 0 ? '-' : '+';
+        const val = fmt(Math.abs(coeff), 4);
+        terms.push(` ${sign} ${val}y[n-${i}]`);
+      }
+      return `y[n] = ${terms.join('')}`;
+    }
+
+    function buildDirectFormIISVG(b, a) {
+      const order = Math.max(a.length, b.length) - 1;
+      const rowH = 74;
+      const topY = 44;
+      const svgW = 580;
+      const svgH = topY + order * rowH + 40;
+      const midX = 290;
+      const leftX = 115;
+      const rightX = 465;
+
+      const els = [];
+      els.push(`
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+          </marker>
+        </defs>
+      `);
+
+      // x[n] -> Left Adder
+      els.push(`<text x="18" y="${topY + 4}" font-size="13" font-weight="600" fill="#0f172a">x[n]</text>`);
+      els.push(`<line x1="50" y1="${topY}" x2="${leftX - 15}" y2="${topY}" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />`);
+
+      // Top Left Adder
+      els.push(`<circle cx="${leftX}" cy="${topY}" r="13" fill="#ffffff" stroke="#4f46e5" stroke-width="1.8" />`);
+      els.push(`<text x="${leftX}" y="${topY + 5}" text-anchor="middle" font-size="15" font-weight="700" fill="#4f46e5">+</text>`);
+
+      // Left Adder -> Mid -> Right Adder
+      els.push(`<line x1="${leftX + 13}" y1="${topY}" x2="${rightX - 15}" y2="${topY}" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />`);
+      els.push(`<circle cx="${midX}" cy="${topY}" r="3.5" fill="#0f172a" />`);
+      els.push(`<text x="${midX}" y="${topY - 12}" text-anchor="middle" font-size="11" font-weight="500" fill="#64748b">w[n]</text>`);
+      els.push(`<text x="${(midX + rightX) / 2}" y="${topY - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="#059669">b₀ = ${fmt(b[0] || 0, 4)}</text>`);
+
+      // Top Right Adder -> y[n]
+      els.push(`<circle cx="${rightX}" cy="${topY}" r="13" fill="#ffffff" stroke="#059669" stroke-width="1.8" />`);
+      els.push(`<text x="${rightX}" y="${topY + 5}" text-anchor="middle" font-size="15" font-weight="700" fill="#059669">+</text>`);
+      els.push(`<line x1="${rightX + 13}" y1="${topY}" x2="${svgW - 56}" y2="${topY}" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />`);
+      els.push(`<text x="${svgW - 46}" y="${topY + 4}" font-size="13" font-weight="600" fill="#0f172a">y[n]</text>`);
+
+      for (let k = 1; k <= order; k++) {
+        const yPrev = topY + (k - 1) * rowH;
+        const yCurr = topY + k * rowH;
+        const boxY = (yPrev + yCurr) / 2 - 14;
+
+        // Spine & Delay Block
+        els.push(`<line x1="${midX}" y1="${yPrev}" x2="${midX}" y2="${boxY}" stroke="#475569" stroke-width="1.8" />`);
+        els.push(`<rect x="${midX - 22}" y="${boxY}" width="44" height="28" rx="6" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6" />`);
+        els.push(`<text x="${midX}" y="${boxY + 18}" text-anchor="middle" font-size="12" font-weight="700" fill="#3730a3">z⁻¹</text>`);
+        els.push(`<line x1="${midX}" y1="${boxY + 28}" x2="${midX}" y2="${yCurr}" stroke="#475569" stroke-width="1.8" />`);
+        els.push(`<circle cx="${midX}" cy="${yCurr}" r="3.5" fill="#0f172a" />`);
+
+        // Left Feedback (-a_k)
+        const ak = a[k] || 0;
+        const leftEnd = k < order ? leftX + 13 : leftX;
+        els.push(`<line x1="${midX}" y1="${yCurr}" x2="${leftEnd}" y2="${yCurr}" stroke="#475569" stroke-width="1.6" ${k < order ? 'marker-end="url(#arr)"' : ''} />`);
+        els.push(`<text x="${(midX + leftX) / 2}" y="${yCurr - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="#4f46e5">-a${k} = ${fmt(-ak, 4)}</text>`);
+
+        if (k < order) {
+          els.push(`<circle cx="${leftX}" cy="${yCurr}" r="11" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6" />`);
+          els.push(`<text x="${leftX}" y="${yCurr + 4}" text-anchor="middle" font-size="14" font-weight="700" fill="#4f46e5">+</text>`);
+        }
+        const yTargetL = yPrev + (k === 1 ? 15 : 13);
+        const yStartL = k < order ? yCurr - 11 : yCurr;
+        els.push(`<line x1="${leftX}" y1="${yStartL}" x2="${leftX}" y2="${yTargetL}" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)" />`);
+
+        // Right Feedforward (b_k)
+        const bk = b[k] || 0;
+        const rightEnd = k < order ? rightX - 13 : rightX;
+        els.push(`<line x1="${midX}" y1="${yCurr}" x2="${rightEnd}" y2="${yCurr}" stroke="#475569" stroke-width="1.6" ${k < order ? 'marker-end="url(#arr)"' : ''} />`);
+        els.push(`<text x="${(midX + rightX) / 2}" y="${yCurr - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="#059669">b${k} = ${fmt(bk, 4)}</text>`);
+
+        if (k < order) {
+          els.push(`<circle cx="${rightX}" cy="${yCurr}" r="11" fill="#ffffff" stroke="#059669" stroke-width="1.6" />`);
+          els.push(`<text x="${rightX}" y="${yCurr + 4}" text-anchor="middle" font-size="14" font-weight="700" fill="#059669">+</text>`);
+        }
+        const yTargetR = yPrev + (k === 1 ? 15 : 13);
+        const yStartR = k < order ? yCurr - 11 : yCurr;
+        els.push(`<line x1="${rightX}" y1="${yStartR}" x2="${rightX}" y2="${yTargetR}" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)" />`);
+      }
+
+      return `<svg viewBox="0 0 ${svgW} ${svgH}" class="w-full max-w-[580px] h-auto">${els.join('')}</svg>`;
+    }
+
+    // =========================================================================
+    // 5. HIDPI HTML5 CANVAS PLOTS (WITH INTERACTIVE TOOLTIPS)
+    // =========================================================================
+    function setupHiDPI(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(rect.width, 200);
+      const h = Math.max(rect.height, 200);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function renderAllPlots() {
+      if (!design) return;
+      drawDigitalPlot(design);
+      drawAnalogPlot(design);
+      drawSPlane(design);
+      drawZPlane(design);
+    }
+
+    function drawDigitalPlot(d) {
+      const canvas = document.getElementById('digitalCanvas');
+      const { ctx, w, h } = setupHiDPI(canvas);
+      const pad = { top: 20, right: 24, bottom: 40, left: 56 };
+      const pw = w - pad.left - pad.right;
+      const ph = h - pad.top - pad.bottom;
+
+      const isLin = digitalPlotMode === 'linear';
+      const isDb = digitalPlotMode === 'db';
+      const yMin = isLin ? 0 : (isDb ? -45 : 0);
+      const yMax = isLin ? 1.05 : (isDb ? 2 : 45);
+
+      const xMap = val => pad.left + (val / Math.PI) * pw;
+      const yMap = val => pad.top + ((yMax - val) / (yMax - yMin)) * ph;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      const ySteps = isLin ? [0, 0.2, 0.4, 0.6, 0.8, 1.0] : (isDb ? [-40, -30, -20, -10, 0] : [0, 10, 20, 30, 40]);
+      ctx.font = '11px Inter';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (const yv of ySteps) {
+        const py = yMap(yv);
+        ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(w - pad.right, py); ctx.stroke();
+        ctx.fillText(isLin ? yv.toFixed(1) : `${yv}`, pad.left - 8, py);
+      }
+
+      const xTicks = [
+        { v: 0, l: '0' }, { v: Math.PI / 4, l: 'π/4' }, { v: Math.PI / 2, l: 'π/2' },
+        { v: (3 * Math.PI) / 4, l: '3π/4' }, { v: Math.PI, l: 'π' }
+      ];
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (const xt of xTicks) {
+        const px = xMap(xt.v);
+        ctx.beginPath(); ctx.moveTo(px, pad.top); ctx.lineTo(px, h - pad.bottom); ctx.stroke();
+        ctx.fillText(xt.l, px, h - pad.bottom + 8);
+      }
+
+      // Axes border
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(pad.left, pad.top);
+      ctx.lineTo(pad.left, h - pad.bottom);
+      ctx.lineTo(w - pad.right, h - pad.bottom);
+      ctx.stroke();
+
+      // Axis labels
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 11px Inter';
+      ctx.fillText('Frequency ω (rad/s)', pad.left + pw / 2, h - 14);
+
+      // Dashed Reference Lines (w1, w2, A1, A2)
+      const refY1 = isLin ? d.A1 : (isDb ? 20 * Math.log10(d.A1) : -20 * Math.log10(d.A1));
+      const refY2 = isLin ? d.A2 : (isDb ? 20 * Math.log10(d.A2) : -20 * Math.log10(d.A2));
+
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.2;
+
+      const x1 = xMap(d.w1), x2 = xMap(d.w2);
+      const py1 = Math.min(Math.max(yMap(refY1), pad.top), h - pad.bottom);
+      const py2 = Math.min(Math.max(yMap(refY2), pad.top), h - pad.bottom);
+
+      ctx.beginPath();
+      ctx.moveTo(x1, pad.top); ctx.lineTo(x1, h - pad.bottom);
+      ctx.moveTo(x2, pad.top); ctx.lineTo(x2, h - pad.bottom);
+      ctx.moveTo(pad.left, py1); ctx.lineTo(x1, py1);
+      ctx.moveTo(pad.left, py2); ctx.lineTo(x2, py2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Curve
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      const Npts = 240;
+      for (let i = 0; i <= Npts; i++) {
+        const wVal = (i / Npts) * Math.PI;
+        const mag = Math.max(evalDigitalMag(d.bCoeffs, d.aCoeffs, wVal), 1e-6);
+        const yVal = isLin ? mag : (isDb ? 20 * Math.log10(mag) : -20 * Math.log10(mag));
+        const px = xMap(wVal);
+        const py = Math.min(Math.max(yMap(yVal), pad.top), h - pad.bottom);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Spec markers on curve
+      const drawDot = (wVal, color) => {
+        const mag = Math.max(evalDigitalMag(d.bCoeffs, d.aCoeffs, wVal), 1e-6);
+        const yVal = isLin ? mag : (isDb ? 20 * Math.log10(mag) : -20 * Math.log10(mag));
+        const px = xMap(wVal);
+        const py = Math.min(Math.max(yMap(yVal), pad.top), h - pad.bottom);
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+      };
+      drawDot(d.w1, '#10b981');
+      drawDot(d.w2, '#ef4444');
+
+      // Attach hover tooltip
+      canvas.onmousemove = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const tip = document.getElementById('digitalTooltip');
+        if (mx < pad.left || mx > w - pad.right) {
+          tip.classList.add('hidden');
+          return;
+        }
+        const wVal = ((mx - pad.left) / pw) * Math.PI;
+        const mag = Math.max(evalDigitalMag(d.bCoeffs, d.aCoeffs, wVal), 1e-6);
+        const yVal = isLin ? mag : (isDb ? 20 * Math.log10(mag) : -20 * Math.log10(mag));
+        const unit = isLin ? '' : ' dB';
+        tip.textContent = `ω = ${fmt(wVal, 3)} rad/s | ${fmt(yVal, 3)}${unit}`;
+        tip.style.left = `${Math.min(mx + 12, w - 165)}px`;
+        tip.style.top = `${Math.max(yMap(yVal) - 28, 6)}px`;
+        tip.classList.remove('hidden');
+      };
+      canvas.onmouseleave = () => document.getElementById('digitalTooltip').classList.add('hidden');
+    }
+
+    function drawAnalogPlot(d) {
+      const canvas = document.getElementById('analogCanvas');
+      const { ctx, w, h } = setupHiDPI(canvas);
+      const pad = { top: 20, right: 24, bottom: 40, left: 56 };
+      const pw = w - pad.left - pad.right;
+      const ph = h - pad.top - pad.bottom;
+
+      const maxW = Math.max(d.Omega2 * 1.35, d.Omega_c * 2.2);
+      const xMap = val => pad.left + (val / maxW) * pw;
+      const yMap = val => pad.top + ((1.05 - val) / 1.05) * ph;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.font = '11px Inter';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (const yv of [0, 0.2, 0.4, 0.6, 0.707, 0.8, 1.0]) {
+        const py = yMap(yv);
+        ctx.beginPath(); ctx.moveTo(pad.left, py); ctx.lineTo(w - pad.right, py); ctx.stroke();
+        if (yv !== 0.707) ctx.fillText(yv.toFixed(1), pad.left - 8, py);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let i = 0; i <= 4; i++) {
+        const xv = (i / 4) * maxW;
+        const px = xMap(xv);
+        ctx.beginPath(); ctx.moveTo(px, pad.top); ctx.lineTo(px, h - pad.bottom); ctx.stroke();
+        ctx.fillText(fmt(xv, 1), px, h - pad.bottom + 8);
+      }
+
+      // Axes
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(pad.left, pad.top);
+      ctx.lineTo(pad.left, h - pad.bottom);
+      ctx.lineTo(w - pad.right, h - pad.bottom);
+      ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 11px Inter';
+      ctx.fillText('Analog Frequency Ω (rad/s)', pad.left + pw / 2, h - 14);
+
+      // Curve
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const W = (i / 200) * maxW;
+        const mag = 1 / Math.sqrt(1 + Math.pow(W / d.Omega_c, 2 * d.N));
+        const px = xMap(W), py = yMap(mag);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Markers for Omega1, Omega_c, Omega2
+      const pts = [
+        { W: d.Omega1, lbl: 'Ω₁', col: '#10b981' },
+        { W: d.Omega_c, lbl: 'Ωc (0.707)', col: '#4f46e5' },
+        { W: d.Omega2, lbl: 'Ω₂', col: '#ef4444' }
+      ];
+      for (const p of pts) {
+        const mag = 1 / Math.sqrt(1 + Math.pow(p.W / d.Omega_c, 2 * d.N));
+        const px = xMap(p.W), py = yMap(mag);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, h - pad.bottom); ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.font = '600 10px Inter';
+        ctx.textAlign = 'left';
+        ctx.fillText(p.lbl, px + 6, py - 10);
+      }
+
+      canvas.onmousemove = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const tip = document.getElementById('analogTooltip');
+        if (mx < pad.left || mx > w - pad.right) {
+          tip.classList.add('hidden');
+          return;
+        }
+        const W = ((mx - pad.left) / pw) * maxW;
+        const mag = 1 / Math.sqrt(1 + Math.pow(W / d.Omega_c, 2 * d.N));
+        tip.textContent = `Ω = ${fmt(W, 2)} rad/s | |Ha| = ${fmt(mag, 4)}`;
+        tip.style.left = `${Math.min(mx + 12, w - 165)}px`;
+        tip.style.top = `${Math.max(yMap(mag) - 28, 6)}px`;
+        tip.classList.remove('hidden');
+      };
+      canvas.onmouseleave = () => document.getElementById('analogTooltip').classList.add('hidden');
+    }
+
+    function drawSPlane(d) {
+      const canvas = document.getElementById('sPlaneCanvas');
+      const { ctx, w, h } = setupHiDPI(canvas);
+      const cx = w / 2, cy = h / 2;
+      const r = Math.min(w, h) * 0.36;
+      const scale = r / d.Omega_c;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Axes
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(16, cy); ctx.lineTo(w - 16, cy);
+      ctx.moveTo(cx, 16); ctx.lineTo(cx, h - 16);
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 11px Inter';
+      ctx.fillText('σ', w - 22, cy - 8);
+      ctx.fillText('jΩ', cx + 8, 22);
+
+      // Circle of radius Omega_c
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // 2N Poles
+      for (const p of d.allAnalogPoles) {
+        const px = cx + p.re * scale;
+        const py = cy - p.im * scale;
+        const isLHP = p.re < -1e-9;
+        ctx.strokeStyle = isLHP ? '#4f46e5' : '#cbd5e1';
+        ctx.lineWidth = isLHP ? 2.2 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(px - 5, py - 5); ctx.lineTo(px + 5, py + 5);
+        ctx.moveTo(px - 5, py + 5); ctx.lineTo(px + 5, py - 5);
+        ctx.stroke();
+      }
+    }
+
+    function drawZPlane(d) {
+      const canvas = document.getElementById('zPlaneCanvas');
+      const { ctx, w, h } = setupHiDPI(canvas);
+      const cx = w / 2, cy = h / 2;
+      const r = Math.min(w, h) * 0.36;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Axes
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(16, cy); ctx.lineTo(w - 16, cy);
+      ctx.moveTo(cx, 16); ctx.lineTo(cx, h - 16);
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 11px Inter';
+      ctx.fillText('Re', w - 28, cy - 8);
+      ctx.fillText('Im', cx + 8, 22);
+
+      // Unit Circle
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Digital Poles (X in indigo)
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 2.2;
+      for (const p of d.digitalPoles) {
+        const px = cx + p.re * r;
+        const py = cy - p.im * r;
+        ctx.beginPath();
+        ctx.moveTo(px - 5, py - 5); ctx.lineTo(px + 5, py + 5);
+        ctx.moveTo(px - 5, py + 5); ctx.lineTo(px + 5, py - 5);
+        ctx.stroke();
+      }
+
+      // Digital Zeros (O in emerald at z = -1 for bilinear)
+      if (d.method === 'bilinear') {
+        const zx = cx - r, zy = cy;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(zx, zy, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#059669';
+        ctx.font = '700 11px Inter';
+        ctx.fillText(`×${d.N}`, zx - 8, zy - 12);
+      }
+    }
+
+    // =========================================================================
+    // 6. UI EVENTS & INITIALIZATION
+    // =========================================================================
+    function setMethodUI(method) {
+      selectedMethod = method;
+      document.querySelectorAll('.method-btn').forEach(btn => {
+        const active = btn.dataset.method === method;
+        btn.className = active
+          ? 'method-btn py-1.5 px-2 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-sm transition cursor-pointer'
+          : 'method-btn py-1.5 px-2 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      });
+    }
+
+    function updateGainLabels(setDefaults = true) {
+      const type = document.getElementById('gainType').value;
+      const l1 = document.getElementById('lblSpec1');
+      const l2 = document.getElementById('lblSpec2');
+      const s1 = document.getElementById('spec1');
+      const s2 = document.getElementById('spec2');
+
+      if (type === 'linear') {
+        l1.textContent = 'Passband A₁'; l2.textContent = 'Stopband A₂';
+        if (setDefaults) { s1.value = '0.9'; s2.value = '0.2'; }
+      } else if (type === 'gain_db') {
+        l1.textContent = 'Passband k₁ (dB)'; l2.textContent = 'Stopband k₂ (dB)';
+        if (setDefaults) { s1.value = '-3'; s2.value = '-20'; }
+      } else if (type === 'atten_linear') {
+        l1.textContent = 'Passband α₁'; l2.textContent = 'Stopband α₂';
+        if (setDefaults) { s1.value = '1.414'; s2.value = '10'; }
+      } else if (type === 'atten_db') {
+        l1.textContent = 'Passband α₁ (dB)'; l2.textContent = 'Stopband α₂ (dB)';
+        if (setDefaults) { s1.value = '3'; s2.value = '20'; }
+      } else if (type === 'ripple') {
+        l1.textContent = 'Passband δp'; l2.textContent = 'Stopband δs';
+        if (setDefaults) { s1.value = '0.1'; s2.value = '0.2'; }
+      }
+    }
+
+    function loadLectureExample() {
+      setMethodUI('bilinear');
+      document.getElementById('gainType').value = 'linear';
+      updateGainLabels(false);
+      document.getElementById('omega1').value = 'pi/2';
+      document.getElementById('omega2').value = '3*pi/4';
+      document.getElementById('spec1').value = '0.9';
+      document.getElementById('spec2').value = '0.2';
+      document.getElementById('samplingT').value = '1';
+      computeDesign();
+    }
+
+    document.querySelectorAll('.method-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setMethodUI(btn.dataset.method);
+        computeDesign();
+      });
+    });
+
+    document.getElementById('gainType').addEventListener('change', () => updateGainLabels(true));
+    document.getElementById('btnLoadExample').addEventListener('click', loadLectureExample);
+    document.getElementById('specForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      computeDesign();
+    });
+
+    // Main Tabs
+    document.querySelectorAll('.main-tab').forEach(tabBtn => {
+      tabBtn.addEventListener('click', () => {
+        activeTab = tabBtn.dataset.tab;
+        document.querySelectorAll('.main-tab').forEach(b => {
+          const isAct = b.dataset.tab === activeTab;
+          b.className = isAct
+            ? 'main-tab pb-2.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition cursor-pointer'
+            : 'main-tab pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition cursor-pointer';
+        });
+        document.getElementById('tabSolution').classList.toggle('hidden', activeTab !== 'solution');
+        document.getElementById('tabPlots').classList.toggle('hidden', activeTab !== 'plots');
+        if (activeTab === 'plots') renderAllPlots();
+      });
+    });
+
+    // Digital Plot Mode Toggle
+    document.querySelectorAll('.dig-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        digitalPlotMode = btn.dataset.mode;
+        document.querySelectorAll('.dig-mode-btn').forEach(b => {
+          const isAct = b.dataset.mode === digitalPlotMode;
+          b.className = isAct
+            ? 'dig-mode-btn px-2.5 py-1 rounded-md bg-white text-indigo-700 shadow-sm cursor-pointer'
+            : 'dig-mode-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer';
+        });
+        if (design) drawDigitalPlot(design);
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      if (activeTab === 'plots') renderAllPlots();
+    });
+
+    window.addEventListener('load', () => {
+      loadLectureExample();
+    });
+  </script>
+</body>
+</html>
